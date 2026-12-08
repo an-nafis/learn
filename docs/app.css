@@ -117,11 +117,25 @@ input:focus,select:focus,textarea:focus{border-color:var(--utama);outline:3px so
 #isi{width:100%;max-width:1040px;margin:0 auto;padding:18px 16px 56px;outline:0}
 #isi section{margin-bottom:28px}
 @media(min-width:960px){
-  .samping{transform:none;visibility:visible;transition:none}
-  .latar-laci,.atas{display:none}
-  .kolom{margin-left:284px}
   #isi{padding:28px 32px 64px}
 }
+/* Menu kiri selalu tersembunyi; muncul saat tombol Menu diketuk, agar ruang materi lebar. */
+.atas [data-act=laci]{display:inline-flex;align-items:center;gap:6px;width:auto;padding:0 12px 0 10px;color:var(--utama-tua);border:1px solid var(--garis)}
+.label-menu{font-weight:800;font-size:.92rem}
+.isi-atas{flex:1;min-width:0}
+@media(max-width:420px){.label-menu{display:none}}
+
+/* Pintu Panel Admin: ikon kepala orang kecil */
+.pintu-admin{display:inline-grid;place-items:center;width:38px;height:38px;border-radius:50%;border:1px solid var(--garis);background:#fff;color:var(--utama-tua);text-decoration:none;flex:none;transition:background .15s,transform .15s}
+.pintu-admin .ik{width:19px;height:19px}
+.pintu-admin:hover{background:var(--utama-lembut,#eef3ff);transform:translateY(-1px)}
+.pintu-admin:focus-visible{outline:3px solid var(--kuning);outline-offset:2px}
+.pintu-admin.di-masuk{position:fixed;left:max(14px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom));z-index:15;width:42px;height:42px;box-shadow:0 4px 14px rgba(8,20,50,.16);opacity:.85}
+.pintu-admin.di-masuk:hover{opacity:1}
+/* Lencana undangan di layar masuk */
+.pita-undangan{display:block;padding:10px 14px;border-radius:14px;background:var(--kuning-lembut);color:var(--kuning-tinta);font-weight:700;margin:12px 0 14px;line-height:1.45}
+.pita-undangan b{font-family:var(--judul);letter-spacing:.04em;white-space:nowrap}
+.tautan-teks{border:0;background:transparent;color:var(--utama-tua);font-weight:800;text-decoration:underline;text-underline-offset:3px;padding:6px 0;cursor:pointer}
 
 /* ---------- beranda ---------- */
 .spanduk{display:flex;align-items:center;justify-content:space-between;gap:16px;background:linear-gradient(120deg,var(--kuning-lembut),#ffe28a);border-radius:28px;padding:20px 22px;position:relative;overflow:hidden}
@@ -192,7 +206,8 @@ input:focus,select:focus,textarea:focus{border-color:var(--utama);outline:3px so
 body.terkunci-gulir{overflow:hidden}
 .penampil{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;background:#fff}
 .penampil.besar{animation:besar .32s cubic-bezier(.2,1.1,.4,1)}
-@media(min-width:960px){.penampil.samping-menu{left:284px}}
+/* Mode "di bawah bilah menu": bilah atas tetap terlihat sehingga menu kiri bisa dibuka di atas latihan. */
+.penampil.samping-menu{top:calc(61px + env(safe-area-inset-top));z-index:19}
 .bilah{display:flex;align-items:center;gap:8px;padding:8px 10px;padding-top:max(8px,env(safe-area-inset-top));background:var(--utama-tua);color:#fff}
 .bilah h2{flex:1;min-width:0;margin:0;font-size:1rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tbl-bilah{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:42px;min-width:44px;padding:4px 14px;border:1px solid rgba(255,255,255,.4);border-radius:999px;background:transparent;color:#fff;font-weight:800;text-decoration:none}
@@ -290,3 +305,11 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
   .rayakan .piala{animation:none}
 }
 @media(max-width:380px){.dua{grid-template-columns:1fr;gap:0}.kartu-masuk{padding:20px 16px}.baris-data.d2{margin-left:10px}.baris-data.d3{margin-left:20px}}
+
+/* Ajakan memasukkan kode di beranda (kode tidak lagi diminta saat masuk) */
+.ajak-kode{display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:18px;background:#fff;border:2px dashed var(--kuning);margin-bottom:24px}
+.ajak-kode .ajak-ikon{font-size:1.8rem;flex:none}
+.ajak-kode div{flex:1;min-width:0}
+.ajak-kode p{margin:2px 0 0;color:var(--abu,#5b6478);font-size:.92rem}
+.ajak-kode .tbl{flex:none;white-space:nowrap}
+@media(max-width:520px){.ajak-kode{flex-wrap:wrap}.ajak-kode .tbl{width:100%}}

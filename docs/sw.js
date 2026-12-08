@@ -1,6 +1,6 @@
 /* Service worker: tampilan aplikasi disimpan di perangkat agar terbuka seketika dan tahan sinyal lemah.
  * Naikkan VERSI setiap kali Anda mengubah file tampilan. */
-const VERSI = 'nl-app-1.0.0';
+const VERSI = 'nl-app-1.1.0';
 const INTI = [
   './', 'index.html', 'app.css', 'app.js', 'admin.js', 'config.js', 'manifest.webmanifest',
   'assets/logo-192.webp', 'assets/logo-480.webp', 'assets/maskot.webp', 'assets/favicon.png',

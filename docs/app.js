@@ -3,7 +3,7 @@
 'use strict';
 
 var CFG = window.NL_CONFIG || {};
-var VERSI = '1.0.0';
+var VERSI = '1.1.0';
 var $app = document.getElementById('app');
 
 /* ============================ ALAT BANTU ============================ */
@@ -37,7 +37,8 @@ var IKON = {
   piala: '<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H4a4 4 0 0 0 4 4M16 6h4a4 4 0 0 1-4 4M12 13v4M8 21h8M10 17h4"/>',
   grafik: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
   gembok: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
-  luar: '<path d="M14 4h6v6M20 4l-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/>'
+  luar: '<path d="M14 4h6v6M20 4l-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/>',
+  orang: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'
 };
 function ikon(n) {
   return '<svg class="ik" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + IKON[n] + '</svg>';
@@ -112,7 +113,7 @@ async function api(aksi, data, token, opsi) {
   var badan = JSON.stringify({ action: aksi, data: data || {}, token: token || '' });
   for (var coba = 0; ; coba++) {
     var kendali = new AbortController();
-    var jam = setTimeout(function () { kendali.abort(); }, aksi === 'materialSave' ? 180000 : 35000);
+    var jam = setTimeout(function () { kendali.abort(); }, aksi === 'materialSave' ? 180000 : aksi === 'content' ? 120000 : 35000);
     var j = null;
     try {
       var res = await fetch(CFG.API_URL, {
@@ -189,39 +190,63 @@ function tampilBelumTersambung() {
     '<p class="kecil-abu">Pemilik aplikasi: buka file <code>docs/config.js</code>, isi <code>API_URL</code> dengan alamat Web App Apps Script yang berakhiran <code>/exec</code>.</p></div></main>';
 }
 
+/* Tombol kecil bergambar orang untuk membuka Panel Admin. */
+function tombolAdmin(kelas) {
+  return '<a class="pintu-admin ' + (kelas || '') + '" href="#/admin" aria-label="Masuk Panel Admin" title="Panel Admin">' + ikon('orang') + '</a>';
+}
+
+/*
+ * Masuk cukup dengan nama. Kode akses dimasukkan nanti dari dalam aplikasi,
+ * kecuali bila dibuka lewat tautan undangan: kodenya sudah terpasang dan anak langsung masuk ke menunya.
+ * Bila admin mewajibkan kode, kode diminta di langkah kedua.
+ */
 function tampilMasuk(pesan, isian) {
   isian = isian || {};
   var c = CONF || { wajibPersetujuan: true, wajibKode: false, simpanHasil: true };
-  var kodeDariTautan = isian.kode || ambilKodeTautan();
+  var undangan = isian.kode || ambilKodeTautan();
+  var langkahKode = !!isian.langkahKode;
+  var namaAwal = isian.nama !== undefined ? isian.nama : simpan.baca('nl.namaAkhir', '');
   $app.innerHTML = '<main class="masuk">' + hiasan() +
     '<form class="kartu-masuk naik" id="form-masuk" novalidate>' + logoBlok() +
     '<h1 class="sr">' + h(namaApp()) + '</h1>' +
-    '<p class="sapa">Halo, teman! Siapa namamu?</p>' +
+    (langkahKode
+      ? '<p class="sapa">Hai, ' + h(namaAwal) + '! 🔑</p><p class="kecil-abu tengah">Masukkan kode akses dari guru atau orang tua untuk mulai.</p>'
+      : '<p class="sapa">' + (undangan ? 'Kamu diundang belajar! 🎉' : 'Halo, teman! Siapa namamu?') + '</p>') +
     (pesan ? '<p class="kotak-info" role="alert">' + h(pesan) + '</p>' : '') +
-    '<label for="f-nama">Nama panggilan</label>' +
-    '<input id="f-nama" name="nama" maxlength="30" autocomplete="nickname" placeholder="Contoh: Rara" required value="' + h(isian.nama || '') + '">' +
-    '<div class="dua">' +
-    '<div><label for="f-kelas">Kelas <span class="ops">(opsional)</span></label><input id="f-kelas" name="kelas" maxlength="20" placeholder="2A" autocomplete="off" value="' + h(isian.kelas || '') + '"></div>' +
-    '<div><label for="f-kode">Kode akses <span class="ops">' + (c.wajibKode ? '(wajib)' : '(jika punya)') + '</span></label><input id="f-kode" name="kode" maxlength="20" placeholder="NL-XXXX-XXXX" autocapitalize="characters" autocomplete="off" spellcheck="false" value="' + h(kodeDariTautan) + '"></div>' +
-    '</div>' +
-    (c.wajibPersetujuan !== false
+    (langkahKode
+      ? '<input type="hidden" name="nama" value="' + h(namaAwal) + '">' +
+        '<label for="f-kode">Kode akses</label><input id="f-kode" name="kode" maxlength="20" placeholder="NL-XXXX-XXXX" autocapitalize="characters" autocomplete="off" spellcheck="false" required value="' + h(undangan) + '">'
+      : '<label for="f-nama">Nama panggilan</label>' +
+        '<input id="f-nama" name="nama" maxlength="30" autocomplete="nickname" placeholder="Contoh: Rara" required value="' + h(namaAwal) + '">' +
+        (undangan ? '<input type="hidden" name="kode" value="' + h(undangan) + '"><p class="pita-undangan">🎫 Kode undangan sudah terpasang: <b>' + h(undangan) + '</b></p>' : '')) +
+    (c.wajibPersetujuan !== false && !langkahKode
       ? '<label class="centang"><input type="checkbox" name="setuju" ' + (simpan.baca('nl.setuju', false) ? 'checked' : '') + '> <span>Orang tua/wali saya mengizinkan nama' + (c.simpanHasil === false ? '' : ' dan nilai latihan') + ' saya ' + (c.simpanHasil === false ? 'dipakai di aplikasi ini.' : 'disimpan.') + '</span></label>'
       : '') +
     '<p class="galat-isian" id="galat-masuk" role="alert" hidden></p>' +
-    '<button class="tbl besar" type="submit">Mulai Belajar 🚀</button>' +
-    '<p class="kaki-masuk"><a href="#/admin">Masuk sebagai admin</a></p>' +
-    '</form></main>';
+    '<button class="tbl besar" type="submit">' + (langkahKode ? 'Buka 🔓' : undangan ? 'Masuk ke kelas 🚀' : 'Mulai Belajar 🚀') + '</button>' +
+    (langkahKode ? '<p class="kaki-masuk"><button type="button" class="tautan-teks" id="ganti-nama">← Ganti nama</button></p>' : '') +
+    '</form>' + tombolAdmin('di-masuk') + '</main>';
 
   var form = q('#form-masuk');
+  var gn = q('#ganti-nama');
+  if (gn) gn.onclick = function () { tampilMasuk('', { nama: namaAwal, kode: undangan }); };
   form.addEventListener('submit', async function (e) {
     e.preventDefault();
     var f = form.elements;
-    var data = { nama: f.nama.value.trim(), kelas: f.kelas.value.trim(), kode: f.kode.value.trim(), setuju: f.setuju ? f.setuju.checked : true };
+    var data = {
+      nama: String(f.nama.value || '').trim(), kelas: '', kode: f.kode ? String(f.kode.value || '').trim() : '',
+      setuju: langkahKode ? simpan.baca('nl.setuju', false) || c.wajibPersetujuan === false : (f.setuju ? f.setuju.checked : true)
+    };
     var galat = q('#galat-masuk');
     function salah(t, el) { galat.textContent = t; galat.hidden = false; if (el) el.focus(); form.classList.remove('goyang'); void form.offsetWidth; form.classList.add('goyang'); }
     galat.hidden = true;
     if (data.nama.length < 2) return salah('Tulis nama panggilanmu, minimal 2 huruf, ya.', f.nama);
-    if (f.setuju && !f.setuju.checked) return salah('Minta izin orang tua/wali, lalu beri centang.', f.setuju);
+    if (!langkahKode && f.setuju && !f.setuju.checked) return salah('Minta izin orang tua/wali, lalu beri centang.', f.setuju);
+    if (langkahKode && !data.kode) return salah('Kode aksesnya diisi dulu, ya.', f.kode);
+    if (!langkahKode && c.wajibKode && !data.kode) {
+      simpan.tulis('nl.setuju', data.setuju);
+      return tampilMasuk('', { nama: data.nama, langkahKode: true });
+    }
     var ids = simpan.baca('nl.ids', {});
     data.idPeserta = ids[data.nama.toLowerCase()] || '';
     var tombol = q('button[type=submit]', form);
@@ -231,14 +256,21 @@ function tampilMasuk(pesan, isian) {
       ids[data.nama.toLowerCase()] = r.peserta.id;
       simpan.tulis('nl.ids', ids);
       simpan.tulis('nl.setuju', true);
+      simpan.tulis('nl.namaAkhir', data.nama);
       if (data.kode) simpan.tulis('nl.kode', data.kode); else simpan.hapus('nl.kode');
       S = { token: r.token, peserta: r.peserta, katalog: r.katalog, config: r.config };
       pakaiConfig(r.config);
       simpanSesi();
-      history.replaceState(null, '', location.pathname + '#/');
+      history.replaceState(null, '', location.pathname + (r.tujuan ? '#/m/' + r.tujuan : '#/'));
       arahkan();
+      if (data.kode) toast('Kode diterima. Selamat belajar! 🎉', 'sukses');
     } catch (err) {
       sibuk(tombol, false);
+      if (err.code === 'KODE' && !langkahKode && !f.kode) return tampilMasuk(err.error, { nama: data.nama, langkahKode: true });
+      if (err.code === 'KODE' && !langkahKode && f.kode && f.kode.type === 'hidden') {
+        // kode undangan tidak berlaku: tetap bisa masuk, kode diganti di langkah berikutnya
+        return tampilMasuk(err.error + ' Masukkan kode lain, atau minta undangan baru.', { nama: data.nama, langkahKode: true });
+      }
       salah(err.error || 'Belum berhasil masuk. Coba lagi.', err.code === 'KODE' ? f.kode : null);
     }
   });
@@ -246,9 +278,9 @@ function tampilMasuk(pesan, isian) {
   if (!CONF && CFG.API_URL) {
     api('config').then(function (c2) {
       pakaiConfig(c2);
-      if (!S && q('#form-masuk')) {
+      if (!S && q('#form-masuk') && !langkahKode) {
         var f = q('#form-masuk').elements;
-        tampilMasuk(pesan, { nama: f.nama.value, kelas: f.kelas.value, kode: f.kode.value });
+        tampilMasuk(pesan, { nama: f.nama.value, kode: undangan });
       }
     }).catch(function () {});
   }
@@ -341,8 +373,9 @@ function gambarKerangka(rute, aktif) {
     $app.innerHTML = '<div id="kerangka" class="kerangka">' +
       '<a class="lompat" href="#isi" data-act="lompat">Lompat ke isi</a>' +
       '<aside id="samping" class="samping"></aside><div class="latar-laci" data-act="tutup-laci"></div>' +
-      '<div class="kolom"><header class="atas"><button class="tbl-ikon" data-act="laci" aria-label="Buka menu" aria-controls="samping">' + ikon('menu') + '</button>' +
-      '<a class="merek" href="#/"><img src="assets/maskot.webp" alt="" width="36" height="36"><span id="nama-atas"></span></a></header>' +
+      '<div class="kolom"><header class="atas"><button class="tbl-ikon" data-act="laci" aria-label="Buka menu" aria-controls="samping" aria-expanded="false">' + ikon('menu') + '<span class="label-menu">Menu</span></button>' +
+      '<a class="merek" href="#/"><img src="assets/maskot.webp" alt="" width="36" height="36"><span id="nama-atas"></span></a>' +
+      '<span class="isi-atas"></span>' + tombolAdmin('di-atas') + '</header>' +
       '<div class="pita-offline" id="offline" hidden>📡 Sedang offline. Latihan yang pernah dibuka tetap bisa dikerjakan.</div>' +
       '<main id="isi" tabindex="-1"></main></div></div>';
     statusJaringan();
@@ -351,7 +384,12 @@ function gambarKerangka(rute, aktif) {
   q('#nama-atas').textContent = namaApp();
 }
 
-function tutupLaci() { var k = q('#kerangka'); if (k) k.classList.remove('laci-buka'); }
+function tutupLaci() {
+  var k = q('#kerangka');
+  if (!k || !k.classList.contains('laci-buka')) return;
+  k.classList.remove('laci-buka');
+  var t = q('[data-act=laci]'); if (t) t.setAttribute('aria-expanded', 'false');
+}
 
 function statusJaringan() { var el = q('#offline'); if (el) el.hidden = navigator.onLine !== false; }
 window.addEventListener('offline', statusJaringan);
@@ -378,6 +416,10 @@ function halBeranda() {
   return '<section class="spanduk naik"><div><p class="kecil">' + sapaanWaktu() + '</p><h1>Halo, ' + h(S.peserta.nama) + '! 👋</h1>' +
     (CONF && CONF.pengumuman ? '<p>' + h(CONF.pengumuman) + '</p>' : '') + '</div>' +
     '<img src="assets/maskot.webp" alt="" width="150" height="150" class="maskot"></section>' +
+    (kat().menu.some(function (m) { return m.kunci; })
+      ? '<section class="ajak-kode naik"><span class="ajak-ikon" aria-hidden="true">🔑</span><div><b>Punya kode dari guru atau orang tua?</b><p>Masukkan kodenya untuk membuka menu yang masih bergembok.</p></div>' +
+        '<button class="tbl" data-act="kode">Masukkan kode</button></section>'
+      : '') +
     (akhir ? '<section><h2>Lanjutkan belajar</h2><div class="daftar">' + kartuMateri(akhir, 0) + '</div></section>' : '') +
     '<section><h2>Mau belajar apa?</h2>' +
     (atas.length ? '<div class="grid">' + atas.map(ubin).join('') + '</div>' : kosong('Belum ada menu', 'Admin belum menambahkan materi.')) +
@@ -493,7 +535,8 @@ var sudahDisiapkan = {};
 function siapkanLatihan(daftar) {
   var net = navigator.connection;
   if (net && (net.saveData || /2g/.test(net.effectiveType || ''))) return;
-  var antre = daftar.filter(function (m) { return m.jenis === 'html' && !sudahDisiapkan[kunciMateri(m)]; }).slice(0, 4);
+  // file besar (> 3 MB) tidak diunduh diam-diam agar kuota HP tidak habis; diunduh saat diketuk
+  var antre = daftar.filter(function (m) { return m.jenis === 'html' && !sudahDisiapkan[kunciMateri(m)] && !(Number(m.ukuran) > 3 * 1048576); }).slice(0, 4);
   antre.forEach(function (m) { sudahDisiapkan[kunciMateri(m)] = true; });
   setTimeout(async function () {
     for (var i = 0; i < antre.length; i++) {
@@ -522,33 +565,151 @@ async function bersihkanCacheMateri() {
 /* ====================== PENAMPIL (LAYAR PENUH) ====================== */
 
 /* File latihan berjalan di bingkai terkunci: tidak bisa membaca data aplikasi.
- * Karena itu penyimpanan jawabannya "dititipkan" ke aplikasi lewat pesan. */
+ * Karena itu penyimpanan jawabannya "dititipkan" ke aplikasi lewat pesan.
+ * localStorage DAN sessionStorage keduanya disimpan, agar isian tidak hilang saat latihan ditutup. */
 function titipanSimpan(d) {
-  function kirim() { parent.postMessage({ nl: 'store', data: d }, '*'); }
-  function buat(data, simpanKeluar) {
+  var tunda = null;
+  function kirim() {
+    clearTimeout(tunda);
+    tunda = setTimeout(function () { parent.postMessage({ nl: 'store', data: d }, '*'); }, 120);
+  }
+  function buat(awalan) {
+    function kunci() { return Object.keys(d).filter(function (k) { return k.indexOf(awalan) === 0; }); }
     return {
-      getItem: function (k) { return Object.prototype.hasOwnProperty.call(data, k) ? data[k] : null; },
-      setItem: function (k, v) { data[k] = String(v); if (simpanKeluar) kirim(); },
-      removeItem: function (k) { delete data[k]; if (simpanKeluar) kirim(); },
-      clear: function () { Object.keys(data).forEach(function (k) { delete data[k]; }); if (simpanKeluar) kirim(); },
-      key: function (i) { return Object.keys(data)[i] || null; },
-      get length() { return Object.keys(data).length; }
+      getItem: function (k) { k = awalan + k; return Object.prototype.hasOwnProperty.call(d, k) ? d[k] : null; },
+      setItem: function (k, v) { d[awalan + k] = String(v); kirim(); },
+      removeItem: function (k) { delete d[awalan + k]; kirim(); },
+      clear: function () { kunci().forEach(function (k) { delete d[k]; }); kirim(); },
+      key: function (i) { var k = kunci()[i]; return k ? k.slice(awalan.length) : null; },
+      get length() { return kunci().length; }
     };
   }
-  var tetap = buat(d, true), sementara = buat({}, false);
+  var tetap = buat(''), sesi = buat('\u0001ss:');
+  // kunci lokal tidak boleh terlihat berawalan penanda sesi
+  var asliKey = tetap.key;
+  tetap.key = function (i) { var ks = Object.keys(d).filter(function (k) { return k.charAt(0) !== '\u0001'; }); return ks[i] || null; };
+  Object.defineProperty(tetap, 'length', { get: function () { return Object.keys(d).filter(function (k) { return k.charAt(0) !== '\u0001'; }).length; } });
+  void asliKey;
   try {
     Object.defineProperty(window, 'localStorage', { configurable: true, get: function () { return tetap; } });
-    Object.defineProperty(window, 'sessionStorage', { configurable: true, get: function () { return sementara; } });
+    Object.defineProperty(window, 'sessionStorage', { configurable: true, get: function () { return sesi; } });
   } catch (e) {}
 }
 
-/* Membaca nilai dari mesin latihan (DATA, pgStats, esaiStats, finalScore). */
+/*
+ * Pembaca nilai & isian. Berlaku untuk SEMUA file latihan:
+ * 1) Format bawaan (DATA, pgStats, esaiStats, finalScore) dibaca persis seperti sebelumnya.
+ * 2) Format lain dibaca dengan cara umum: skor yang tampil di layar, variabel skor/benar/total,
+ *    tanda benar/salah pada pilihan, dan jumlah soal yang sudah diisi.
+ * 3) Semua isian (pilihan, ketikan, dropdown) disimpan otomatis dan dipulihkan saat latihan dibuka lagi,
+ *    lalu dikirim ke lembar "Jawaban" di Spreadsheet.
+ */
 function jembatanNilai() {
-  var lama = {}, pernah = {}, pertama = true;
-  function cek() {
+  var KUNCI_ISIAN = '\u0001nl:isian';
+  var lama = {}, pernah = {}, pertama = true, bawaan = null, awalTanda = null, pernahUbah = false;
+  var tAnswers = null, tUmum = null;
+
+  function bersih(t, n) { return String(t || '').replace(/\s+/g, ' ').trim().slice(0, n || 160); }
+  function tampak(el) { return !!(el && (el.offsetWidth || el.offsetHeight || el.getClientRects().length)); }
+  function adaBawaan() {
+    try { return typeof DATA !== 'undefined' && typeof finalScore === 'function' && typeof pgStats === 'function'; } catch (e) { return false; }
+  }
+
+  /* ---------- isian ---------- */
+  function semuaIsian() {
+    return Array.prototype.slice.call(document.querySelectorAll('input,select,textarea,[contenteditable=""],[contenteditable="true"]')).filter(function (el) {
+      var t = (el.type || '').toLowerCase();
+      return !/^(button|submit|reset|hidden|image|file|password|range|color)$/.test(t) && !el.disabled;
+    });
+  }
+  function teksSoal(el) {
+    if (el.id) { try { var lb = document.querySelector('label[for="' + CSS.escape(el.id) + '"]'); if (lb && !/^(radio|checkbox)$/i.test(el.type)) return bersih(lb.textContent); } catch (e) {} }
+    var c = el.closest('fieldset,li,tr,[class*=soal],[class*=question],[class*=pertanyaan],[id*=soal],[id*=question],.q,p,div');
+    for (var n = 0; c && n < 5; n++) {
+      var leg = c.querySelector('legend,h1,h2,h3,h4,h5,.soal-teks,.question-text,.tanya');
+      var t = bersih(leg ? leg.textContent : tanpaPilihan(c), 200).replace(/^\d{1,3}\s*[.)]\s*/, '').slice(0, 160);
+      if (t.length > 3) return t;
+      c = c.parentElement && c.parentElement.closest('fieldset,li,tr,[class*=soal],[class*=question],[class*=pertanyaan],div');
+    }
+    return bersih(el.getAttribute('placeholder') || el.name || el.getAttribute('aria-label') || '', 160);
+  }
+  /* Teks soal tanpa teks pilihan jawaban, tombol, dan isian. */
+  function tanpaPilihan(c) {
+    var k = c.cloneNode(true);
+    Array.prototype.slice.call(k.querySelectorAll('label,input,select,textarea,button,option,script,style,[contenteditable]')).forEach(function (x) { x.remove(); });
+    return k.textContent;
+  }
+  function labelPilihan(el) {
+    var lb = el.closest('label');
+    if (!lb && el.id) { try { lb = document.querySelector('label[for="' + CSS.escape(el.id) + '"]'); } catch (e) {} }
+    return bersih(lb ? lb.textContent : el.value, 120);
+  }
+  function kunciIsian(el, i) {
+    var t = (el.type || '').toLowerCase();
+    if (t === 'radio' || t === 'checkbox') return 'p|' + (el.name || '#' + i) + '|' + (el.value && el.value !== 'on' ? el.value : i);
+    if (el.name || el.id) return 'n|' + (el.name || '') + '|' + (el.id || '');
+    return 'i|' + i + '|' + teksSoal(el).slice(0, 24);
+  }
+  function nilaiIsian(el) {
+    var t = (el.type || '').toLowerCase();
+    if (t === 'radio' || t === 'checkbox') return el.checked;
+    if (el.isContentEditable) return el.innerText;
+    return el.value;
+  }
+  function bacaSimpanan() { try { return JSON.parse(localStorage.getItem(KUNCI_ISIAN) || '{}') || {}; } catch (e) { return {}; } }
+  function simpanIsian() {
+    var o = {};
+    semuaIsian().forEach(function (el, i) {
+      var v = nilaiIsian(el);
+      if (v === true || (typeof v === 'string' && v.trim() !== '' && el.tagName !== 'SELECT') || (el.tagName === 'SELECT' && el.selectedIndex > 0)) o[kunciIsian(el, i)] = v;
+    });
+    try { localStorage.setItem(KUNCI_ISIAN, JSON.stringify(o)); } catch (e) {}
+  }
+  /* Dipulihkan hanya bila halaman tidak menyimpan isiannya sendiri (agar tidak bentrok). */
+  function pulihkan() {
+    var simpanan = bacaSimpanan(), ada = Object.keys(simpanan);
+    if (!ada.length) return;
+    var milikHalaman = false;
+    try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k !== KUNCI_ISIAN) milikHalaman = true; } } catch (e) {}
+    if (milikHalaman) return;
+    semuaIsian().forEach(function (el, i) {
+      var k = kunciIsian(el, i);
+      if (!Object.prototype.hasOwnProperty.call(simpanan, k)) return;
+      var v = simpanan[k], t = (el.type || '').toLowerCase(), ubah = false;
+      if (t === 'radio' || t === 'checkbox') { if (v === true && !el.checked) { el.checked = true; ubah = true; } }
+      else if (el.isContentEditable) { if (!el.innerText.trim()) { el.innerText = v; ubah = true; } }
+      else if (!el.value || (el.tagName === 'SELECT' && el.selectedIndex <= 0)) { el.value = v; ubah = true; }
+      if (ubah) {
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    });
+  }
+  function kirimIsian() {
+    var daftar = [], grup = {};
+    semuaIsian().forEach(function (el) {
+      var t = (el.type || '').toLowerCase(), a = '';
+      if (t === 'radio' || t === 'checkbox') {
+        if (!el.checked) return;
+        a = labelPilihan(el);
+        var g = (el.name || '') + '|' + teksSoal(el);
+        if (t === 'checkbox' && grup[g] !== undefined) { daftar[grup[g]].a += ', ' + a; return; }
+        grup[g] = daftar.length;
+      } else if (el.tagName === 'SELECT') {
+        if (el.selectedIndex <= 0 && !el.value) return;
+        a = bersih(el.options[el.selectedIndex] ? el.options[el.selectedIndex].text : el.value, 200);
+      } else {
+        a = bersih(el.isContentEditable ? el.innerText : el.value, 400);
+      }
+      if (a) daftar.push({ q: teksSoal(el), a: a });
+    });
+    if (daftar.length) parent.postMessage({ nl: 'answers', isian: daftar.slice(0, 400) }, '*');
+  }
+
+  /* ---------- nilai format bawaan ---------- */
+  function cekBawaan() {
     var daftar;
     try {
-      if (typeof DATA === 'undefined' || typeof finalScore !== 'function') return;
       daftar = DATA.mapel.map(function (mp, i) {
         var a = pgStats(i), b = esaiStats(i), f = finalScore(i);
         return { mapel: String(mp.nama), pg_benar: a.benar, pg_dijawab: a.jawab, pg_total: pgTotal(i), nilai_esai: b.nilai,
@@ -565,8 +726,136 @@ function jembatanNilai() {
     pertama = false;
     if (ubah.length) parent.postMessage({ nl: 'score', items: ubah }, '*');
   }
-  ['click', 'change', 'keyup'].forEach(function (j) { document.addEventListener(j, function () { setTimeout(cek, 60); }, true); });
-  cek();
+
+  /* ---------- nilai format umum ---------- */
+  function angkaDari(t) { var n = parseFloat(String(t).replace(',', '.')); return isFinite(n) ? n : null; }
+  function bacaVariabel(nama) {
+    try { var v = (new Function('try{return typeof ' + nama + '!=="undefined"?' + nama + ':undefined}catch(e){return undefined}'))(); return v; } catch (e) { return undefined; }
+  }
+  function angkaVar(daftar) {
+    for (var i = 0; i < daftar.length; i++) {
+      var v = bacaVariabel(daftar[i]);
+      if (typeof v === 'number' && isFinite(v) && v >= 0) return v;
+    }
+    return null;
+  }
+  function panjangVar(daftar) {
+    for (var i = 0; i < daftar.length; i++) {
+      var v = bacaVariabel(daftar[i]);
+      if (Array.isArray(v) && v.length > 0 && v.length < 2000) return v.length;
+    }
+    return null;
+  }
+  /* Skor yang tampil di layar, mis. "Skor: 8/10", "Nilai kamu 80", "Benar 7 dari 10", "85%". */
+  function skorLayar() {
+    var calon = Array.prototype.slice.call(document.querySelectorAll('[id*=skor i],[id*=score i],[id*=nilai i],[id*=hasil i],[id*=result i],[class*=skor i],[class*=score i],[class*=nilai i],[class*=hasil i],[class*=result i]'))
+      .filter(function (el) { return tampak(el) && bersih(el.textContent, 400).length < 300 && /\d/.test(el.textContent); });
+    var teks = calon.map(function (el) { return bersih(el.textContent, 300); });
+    var terbaik = null;
+    teks.forEach(function (t) {
+      var m = /(\d+(?:[.,]\d+)?)\s*(?:\/|dari|of|out of)\s*(\d+(?:[.,]\d+)?)/i.exec(t);
+      var n = /(?:nilai|skor|score|poin|points?)[^0-9]{0,25}(\d+(?:[.,]\d+)?)/i.exec(t);
+      var p = /(\d+(?:[.,]\d+)?)\s*%/.exec(t);
+      var r = { benar: null, total: null, nilai: null };
+      if (m) { r.benar = angkaDari(m[1]); r.total = angkaDari(m[2]); }
+      if (p) r.nilai = angkaDari(p[1]);                                   // "85%"
+      else if (r.benar !== null && r.total) r.nilai = Math.round(r.benar / r.total * 100);   // "8/10" -> 80
+      else if (n) r.nilai = angkaDari(n[1]);                              // "Nilai: 80"
+      if (r.nilai !== null && r.nilai > 100 && !(r.total && r.total > 100)) r.nilai = null;
+      if ((r.nilai !== null || r.benar !== null) && (!terbaik || /nilai|skor|score|hasil|result/i.test(t))) terbaik = r;
+    });
+    return terbaik;
+  }
+  /* Tanda benar/salah yang muncul setelah anak menjawab (kelas CSS correct/benar, wrong/salah). */
+  var RE_BENAR = /(^|[\s_-])(correct|benar|betul|right|is-correct|jawaban-benar|true)($|[\s_-])/i;
+  var RE_SALAH = /(^|[\s_-])(wrong|salah|incorrect|keliru|is-wrong|jawaban-salah|false)($|[\s_-])/i;
+  function hitungTanda() {
+    var b = 0, s = 0;
+    Array.prototype.slice.call(document.querySelectorAll('[class]')).forEach(function (el) {
+      var c = typeof el.className === 'string' ? el.className : '';
+      if (!c || (awalTanda && awalTanda.has(el)) || !tampak(el)) return;
+      if (RE_BENAR.test(c)) b++; else if (RE_SALAH.test(c)) s++;
+    });
+    return { benar: b, salah: s };
+  }
+  function tandaAwal() {
+    awalTanda = new Set();
+    Array.prototype.slice.call(document.querySelectorAll('[class]')).forEach(function (el) {
+      var c = typeof el.className === 'string' ? el.className : '';
+      if (RE_BENAR.test(c) || RE_SALAH.test(c)) awalTanda.add(el);
+    });
+  }
+  function hitungTerisi() {
+    var grup = {}, total = 0, isi = 0;
+    semuaIsian().forEach(function (el, i) {
+      var t = (el.type || '').toLowerCase();
+      if (t === 'radio' || t === 'checkbox') {
+        var g = el.name || ('#' + (el.closest('fieldset,li,[class*=soal],[class*=question]') ? Array.prototype.indexOf.call(document.querySelectorAll('fieldset,li,[class*=soal],[class*=question]'), el.closest('fieldset,li,[class*=soal],[class*=question]')) : i));
+        if (!(g in grup)) { grup[g] = false; total++; }
+        if (el.checked && !grup[g]) { grup[g] = true; isi++; }
+      } else {
+        total++;
+        var v = nilaiIsian(el);
+        if ((el.tagName === 'SELECT' && el.selectedIndex > 0) || (el.tagName !== 'SELECT' && String(v).trim())) isi++;
+      }
+    });
+    return { total: total, isi: isi };
+  }
+  function judulLatihan() {
+    var h1 = document.querySelector('h1');
+    return bersih(document.title || (h1 && h1.textContent) || 'Latihan', 60) || 'Latihan';
+  }
+  function cekUmum() {
+    if (!pernahUbah) return;
+    var layar = skorLayar();
+    var tanda = hitungTanda();
+    var terisi = hitungTerisi();
+    var vBenar = angkaVar(['jumlahBenar', 'totalBenar', 'benar', 'correct', 'correctCount', 'numCorrect', 'skorBenar']);
+    var vSkor = angkaVar(['nilaiAkhir', 'skorAkhir', 'finalScore', 'totalScore', 'score', 'skor', 'nilai', 'poin', 'points']);
+    var vTotal = angkaVar(['totalSoal', 'jumlahSoal', 'totalQuestions', 'numQuestions']) || panjangVar(['questions', 'soal', 'QUESTIONS', 'SOAL', 'quiz', 'quizData', 'daftarSoal', 'dataSoal', 'bankSoal']);
+    var dijawab = Math.max(terisi.isi, tanda.benar + tanda.salah);
+    /* Skala nilai disamakan dengan format bawaan: nilai_total dibandingkan dengan pg_total. */
+    var benar = null, total = null;
+    if (layar && layar.benar !== null && layar.total) { benar = layar.benar; total = layar.total; }
+    else if (layar && layar.nilai !== null) { benar = layar.nilai; total = 100; }
+    else if (tanda.benar + tanda.salah > 0) { benar = tanda.benar; total = vTotal || terisi.total || (tanda.benar + tanda.salah); }
+    else if (vBenar !== null && (vTotal || terisi.total)) { benar = vBenar; total = vTotal || terisi.total; }
+    else if (vSkor !== null && (vTotal || terisi.total) && vSkor <= (vTotal || terisi.total)) { benar = vSkor; total = vTotal || terisi.total; }
+    /* Tanpa skor yang bisa dibaca (mis. isian bebas): isian tetap tersimpan di lembar Jawaban, tapi tidak dibuat nilai 0. */
+    if (benar === null || !total) return;
+    benar = Math.max(0, Math.min(Math.round(benar), Math.round(total)));
+    var x = {
+      mapel: judulLatihan(), pg_benar: benar, pg_dijawab: Math.max(dijawab, 1), pg_total: Math.round(total),
+      nilai_esai: 0, esai_dinilai: 0, esai_total: 0, nilai_total: benar,
+      selesai: !!(layar && (layar.nilai !== null || layar.benar !== null)) || (terisi.total > 0 && dijawab >= terisi.total) || (vTotal > 0 && tanda.benar + tanda.salah >= vTotal)
+    };
+    var s = JSON.stringify(x);
+    if (s === lama.__umum) return;
+    lama.__umum = s;
+    parent.postMessage({ nl: 'score', items: [x], umum: true }, '*');
+  }
+
+  function cek() {
+    if (bawaan === null) bawaan = adaBawaan();
+    if (bawaan) cekBawaan(); else { clearTimeout(tUmum); tUmum = setTimeout(cekUmum, 250); }
+  }
+  function setelahUbah(e) {
+    if (e && e.isTrusted === false) return;          // isian yang dipulihkan otomatis bukan jawaban baru
+    pernahUbah = true;
+    simpanIsian();
+    clearTimeout(tAnswers); tAnswers = setTimeout(kirimIsian, 1500);
+    setTimeout(cek, 60);
+  }
+  ['click', 'change', 'keyup', 'input'].forEach(function (j) { document.addEventListener(j, setelahUbah, true); });
+  function mulai() {
+    tandaAwal();
+    pulihkan();
+    cek();
+    setTimeout(function () { pulihkan(); bawaan = adaBawaan(); }, 1200);   // soal yang dibuat belakangan oleh skrip halaman
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(mulai, 50); });
+  else setTimeout(mulai, 50);
+  window.addEventListener('pagehide', function () { simpanIsian(); kirimIsian(); });
 }
 
 function bungkusLatihan(html, data) {
@@ -720,8 +1009,25 @@ window.addEventListener('message', function (e) {
     if (JSON.stringify(d.data).length < 500000) simpan.tulis('nl.q.' + S.peserta.id + '.' + penampil.id, d.data);
   } else if (d.nl === 'score' && Array.isArray(d.items)) {
     terimaNilai(penampil.id, d.items.slice(0, 20));
+  } else if (d.nl === 'answers' && Array.isArray(d.isian)) {
+    terimaJawaban(penampil.id, d.isian.slice(0, 400));
   }
 });
+
+/* Isian anak dikirim ke lembar "Jawaban" (satu baris per anak per latihan, diperbarui terus). */
+function terimaJawaban(idMateri, isian) {
+  if (!S || S.peserta.peran === 'admin' || (CONF && CONF.simpanHasil === false)) return;
+  var pid = S.peserta.id, antre = bacaAntrean(pid);
+  var mentah = JSON.stringify(simpan.baca('nl.q.' + pid + '.' + idMateri, {}));
+  antre.jawaban = antre.jawaban || {};
+  antre.jawaban[idMateri] = {
+    materi: idMateri,
+    isian: isian.filter(function (x) { return x && typeof x.a === 'string'; }).map(function (x) { return { q: String(x.q || '').slice(0, 160), a: String(x.a).slice(0, 400) }; }),
+    mentah: mentah.length < 20000 ? mentah : ''
+  };
+  simpan.tulis('nl.antre.' + pid, antre);
+  jadwalkanKirim();
+}
 
 function angka(v) { var n = Math.round(Number(v)); return isFinite(n) && n > 0 ? n : 0; }
 
@@ -749,7 +1055,12 @@ function terimaNilai(idMateri, daftar) {
   if (baruSelesai) rayakan(baruSelesai);
 }
 
-function bacaAntrean(pid) { var a = simpan.baca('nl.antre.' + pid, null); return a && a.hasil ? a : { hasil: {}, log: [] }; }
+function bacaAntrean(pid) {
+  var a = simpan.baca('nl.antre.' + pid, null);
+  a = a && a.hasil ? a : { hasil: {}, log: [] };
+  a.jawaban = a.jawaban || {};
+  return a;
+}
 
 function catatAktivitas(id, aksi) {
   if (!S || S.peserta.peran === 'admin' || (CONF && CONF.simpanHasil === false)) return;
@@ -770,20 +1081,27 @@ async function kirimAntrean(opsi) {
   if (!S || sedangKirim || S.peserta.peran === 'admin') return;
   var pid = S.peserta.id, token = S.token;
   var a = bacaAntrean(pid), kunci = Object.keys(a.hasil).slice(0, 40), log = a.log.slice(0, 40);
-  if (!kunci.length && !log.length) return;
+  var kunciJ = Object.keys(a.jawaban).slice(0, 5);
+  if (!kunci.length && !log.length && !kunciJ.length) return;
   if (CONF && CONF.simpanHasil === false) { simpan.hapus('nl.antre.' + pid); return; }
   var kiriman = kunci.map(function (k) { return a.hasil[k]; });
   var cap = kiriman.map(function (x) { return JSON.stringify(x); });
+  var jawab = kunciJ.map(function (k) { return a.jawaban[k]; });
+  var capJ = jawab.map(function (x) { return JSON.stringify(x); });
   sedangKirim = true;
   clearTimeout(jamKirim); jamKirim = null;
   try {
-    await api('sync', { hasil: kiriman, log: log }, token, opsi);
+    var keepalive = opsi && opsi.keepalive;
+    await api('sync', { hasil: kiriman, log: log, jawaban: keepalive ? [] : jawab }, token, opsi);
     var b = bacaAntrean(pid);          // jawaban baru selama mengirim tetap disimpan
     kunci.forEach(function (k, i) {
       if (b.hasil[k] && JSON.stringify(b.hasil[k]) === cap[i]) delete b.hasil[k];
     });
+    if (!keepalive) kunciJ.forEach(function (k, i) {
+      if (b.jawaban[k] && JSON.stringify(b.jawaban[k]) === capJ[i]) delete b.jawaban[k];
+    });
     b.log = b.log.slice(log.length);
-    if (Object.keys(b.hasil).length || b.log.length) { simpan.tulis('nl.antre.' + pid, b); jadwalkanKirim(); }
+    if (Object.keys(b.hasil).length || b.log.length || Object.keys(b.jawaban).length) { simpan.tulis('nl.antre.' + pid, b); jadwalkanKirim(); }
     else simpan.hapus('nl.antre.' + pid);
   } catch (e) {
     if (e.code !== 'SESI') jadwalkanKirim();     // dicoba lagi nanti
@@ -805,7 +1123,7 @@ function rayakan(x) {
   for (var i = 0; i < 70; i++) {
     keping += '<i style="left:' + Math.random() * 100 + '%;background:' + warna[i % 5] + ';animation-delay:' + (Math.random() * 0.8).toFixed(2) + 's;animation-duration:' + (2 + Math.random() * 1.6).toFixed(2) + 's;transform:rotate(' + Math.round(Math.random() * 360) + 'deg)"></i>';
   }
-  el.innerHTML = keping + '<div class="piala" role="status"><span>🏆</span><b>Hore! ' + h(x.mapel) + ' selesai</b><small>Nilaimu ' + x.nilai_total + '</small></div>';
+  el.innerHTML = keping + '<div class="piala" role="status"><span>🏆</span><b>Hore! ' + h(x.mapel) + ' selesai</b><small>Nilaimu ' + x.nilai_total + (!x.esai_total && x.pg_total ? '/' + x.pg_total : '') + '</small></div>';
   document.body.appendChild(el);
   setTimeout(function () { el.remove(); }, 4200);
 }
@@ -818,7 +1136,7 @@ function barisHasil(x, i) {
   return '<article class="hasil naik" style="--i:' + i + '"><div class="hasil-atas"><div><h3>' + h(x.mapel) + '</h3><p>' + h(x.judul) + '</p></div>' +
     '<div class="angka">' + x.total + '<small>/' + maks + '</small></div></div>' +
     '<div class="batang"><i style="width:' + persen + '%"></i></div>' +
-    '<p class="rinci">Pilihan ganda ' + x.pgBenar + '/' + x.pgTotal + ' · Esai ' + x.nilaiEsai + '/' + x.esaiTotal +
+    '<p class="rinci">' + (x.esaiTotal ? 'Pilihan ganda ' + x.pgBenar + '/' + x.pgTotal + ' · Esai ' + x.nilaiEsai + '/' + x.esaiTotal : 'Benar ' + x.pgBenar + ' dari ' + x.pgTotal + ' soal') +
     (x.terbaik > x.total ? ' · Terbaik ' + x.terbaik : '') + (x.selesai ? ' · ✅ Selesai' : ' · ⏳ Belum selesai') + '</p></article>';
 }
 
@@ -923,7 +1241,7 @@ function arahkan() {
   if (undangan) {
     history.replaceState(null, '', location.pathname + '#/');
     gambarHalaman();
-    dialogKode('Kode undangan', undangan);
+    pasangUndangan(undangan);
     return;
   }
   var tadi = !!penampil;
@@ -939,26 +1257,53 @@ window.addEventListener('hashchange', function (e) {
 
 /* ============================== KETUKAN ============================= */
 
-function dialogKode(judul, isiAwal) {
+/** Memasang kode untuk peserta yang sudah masuk. Mengembalikan menu tujuan (bila ada). */
+async function pakaiKode(kode, kelas) {
+  await kirimAntrean();
+  var r = await api('join', { nama: S.peserta.nama, kelas: kelas === undefined ? S.peserta.kelas : kelas, kode: kode, setuju: true, idPeserta: S.peserta.id });
+  S = { token: r.token, peserta: r.peserta, katalog: r.katalog, config: r.config };
+  pakaiConfig(r.config);
+  simpanSesi();
+  simpan.tulis('nl.kode', kode);
+  return r.tujuan || '';
+}
+
+function menujuTujuan(tujuan) {
+  if (tujuan && location.hash !== '#/m/' + tujuan) location.hash = '#/m/' + tujuan;
+  else gambarHalaman();
+}
+
+/* Tautan undangan dibuka oleh peserta yang sudah masuk: kode langsung dipasang tanpa ditanya. */
+async function pasangUndangan(kode) {
+  toast('Memasang kode undangan…');
+  try {
+    var tujuan = await pakaiKode(kode);
+    toast('Kode undangan diterima. Selamat belajar! 🎉', 'sukses');
+    menujuTujuan(tujuan);
+  } catch (err) {
+    if (err.code === 'SESI') return tanganiGalat(err);
+    dialogKode('Kode undangan', kode, err.error);
+  }
+}
+
+function dialogKode(judul, isiAwal, pesanGalat) {
   var el = modal('<h2>🔑 ' + h(judul || 'Pakai kode akses') + '</h2><p>Masukkan kode dari guru atau orang tua.</p>' +
     '<form id="form-kode"><label for="f-kode2">Kode akses</label><input id="f-kode2" maxlength="20" placeholder="NL-XXXX-XXXX" autocapitalize="characters" autocomplete="off" spellcheck="false" autofocus required value="' + h(isiAwal || '') + '">' +
-    '<p class="galat-isian" role="alert" hidden></p><button class="tbl besar" type="submit">Buka</button></form>', { judul: 'Kode akses' });
+    '<label for="f-kelas2">Kelas <span class="ops">(opsional)</span></label><input id="f-kelas2" maxlength="20" placeholder="2A" autocomplete="off" value="' + h(S.peserta.kelas || '') + '">' +
+    '<p class="galat-isian" role="alert"' + (pesanGalat ? '' : ' hidden') + '>' + h(pesanGalat || '') + '</p><button class="tbl besar" type="submit">Buka</button></form>', { judul: 'Kode akses' });
   q('#form-kode', el).addEventListener('submit', async function (e) {
     e.preventDefault();
-    var kode = q('#f-kode2', el).value.trim(), g = q('.galat-isian', el), t = q('button[type=submit]', el);
+    var kode = q('#f-kode2', el).value.trim(), kelas = q('#f-kelas2', el).value.trim(), g = q('.galat-isian', el), t = q('button[type=submit]', el);
     if (!kode) return;
     g.hidden = true;
     sibuk(t, true, 'Memeriksa…');
     try {
-      await kirimAntrean();
-      var r = await api('join', { nama: S.peserta.nama, kelas: S.peserta.kelas, kode: kode, setuju: true, idPeserta: S.peserta.id });
-      S = { token: r.token, peserta: r.peserta, katalog: r.katalog, config: r.config };
-      pakaiConfig(r.config);
-      simpanSesi();
+      var tujuan = await pakaiKode(kode, kelas);
       tutupModal();
       toast('Kode diterima. Menu baru sudah terbuka! 🎉', 'sukses');
-      gambarHalaman();
+      menujuTujuan(tujuan);
     } catch (err) {
+      if (err.code === 'SESI') { tutupModal(); return tanganiGalat(err); }
       sibuk(t, false);
       g.textContent = err.error; g.hidden = false;
     }
@@ -972,7 +1317,12 @@ document.addEventListener('click', function (e) {
     return;
   }
   var a = t.dataset.act, id = t.dataset.id;
-  if (a === 'laci') { q('#kerangka').classList.add('laci-buka'); var f = q('#samping a'); if (f) f.focus(); }
+  if (a === 'laci') {
+    var kr = q('#kerangka');
+    if (kr.classList.contains('laci-buka')) { tutupLaci(); return; }
+    kr.classList.add('laci-buka'); t.setAttribute('aria-expanded', 'true');
+    var f = q('#samping a'); if (f) f.focus();
+  }
   else if (a === 'tutup-laci') tutupLaci();
   else if (a === 'lompat') { e.preventDefault(); q('#isi').focus(); }
   else if (a === 'sub') {

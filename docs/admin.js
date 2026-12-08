@@ -250,12 +250,13 @@ function judulDari(nama) { return nama.replace(/\.[^.]+$/, '').replace(/[_]+/g, 
 async function periksaLatihan(file) {
   var teks = await file.text();
   var cek = [];
-  if (file.size > 3 * 1048576) cek.push(['gagal', 'Lebih dari 3 MB']);
+  if (file.size > 10 * 1048576) cek.push(['gagal', 'Lebih dari 10 MB']);
   if (!/<(!doctype|html|body|script|div)/i.test(teks)) cek.push(['gagal', 'Bukan halaman HTML']);
   if (/<(script|link|img|iframe)[^>]+(src|href)\s*=\s*["'](https?:)?\/\//i.test(teks)) cek.push(['hati', 'Memuat berkas dari internet: perlu koneksi']);
   if (/<(script|link|img)[^>]+(src|href)\s*=\s*["'](?!https?:|data:|#|\/\/|mailto:)[^"']+\.(js|css|png|jpe?g|gif|svg|webp)["']/i.test(teks)) cek.push(['hati', 'Merujuk berkas lain yang tidak ikut terunggah']);
-  if (/function finalScore\b/.test(teks) && /\bDATA\b/.test(teks)) cek.push(['ok', 'Nilai tersimpan otomatis']);
-  else cek.push(['hati', 'Format nilai tidak dikenali: bisa dikerjakan, tetapi nilainya tidak direkap']);
+  if (/function finalScore\b/.test(teks) && /\bDATA\b/.test(teks)) cek.push(['ok', 'Format nilai bawaan: nilai per mapel terekap lengkap']);
+  else if (/<(input|select|textarea)\b/i.test(teks) || /contenteditable/i.test(teks)) cek.push(['ok', 'Format umum: isian disimpan & dikirim ke lembar Jawaban; nilai dibaca otomatis bila skor tampil di layar']);
+  else cek.push(['hati', 'Soal dibuat oleh skrip: isian disimpan saat dikerjakan; nilai terekap bila skor tampil di layar (mis. "Skor: 8/10")']);
   var m = /<title>([^<]{3,120})<\/title>/i.exec(teks);
   var judul = m ? new DOMParser().parseFromString(m[1], 'text/html').documentElement.textContent.trim().slice(0, 90) : judulDari(file.name);
   return { cek: cek, judul: judul, teks: teks, gagal: cek.some(function (c) { return c[0] === 'gagal'; }) };
@@ -287,7 +288,7 @@ function formMateri(m) {
     '<div id="x-judul-wadah"><label for="x-judul">Judul</label><input id="x-judul" maxlength="90" value="' + h(m ? m.judul : '') + '"></div>' +
     '<label for="x-menu">Masuk ke menu</label><select id="x-menu">' + pilihanMenu(m ? m.menu_id : saringMenu) + '</select>' +
     '<label for="x-desk">Keterangan <span class="ops">(boleh kosong)</span></label><input id="x-desk" maxlength="200" value="' + h(m ? m.deskripsi : '') + '">' +
-    '<label for="x-tampil">Cara membuka</label><select id="x-tampil">' + [['penuh', 'Layar penuh'], ['samping', 'Di samping menu (laptop)'], ['tab', 'Tab baru']].map(function (o) {
+    '<label for="x-tampil">Cara membuka</label><select id="x-tampil">' + [['penuh', 'Layar penuh'], ['samping', 'Di bawah bilah menu (menu tetap bisa dibuka)'], ['tab', 'Tab baru']].map(function (o) {
       return '<option value="' + o[0] + '"' + (m && m.tampilan === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
     }).join('') + '</select>' +
     '<label class="centang"><input type="checkbox" id="x-unduh"' + (!m || m.boleh_unduh === 'ya' ? ' checked' : '') + '> <span>Boleh diunduh <span class="ops">(untuk dokumen)</span></span></label>' +
@@ -303,7 +304,7 @@ function formMateri(m) {
     } else if (sumber) {
       var lat = sumber === 'latihan';
       w.innerHTML = '<label class="jatuhkan" id="x-jatuh"><input type="file" id="x-berkas"' + (m ? '' : ' multiple') + ' accept="' + (lat ? '.html,.htm' : '.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.png,.jpg,.jpeg,.webp,.gif,.mp3,.mp4') + '">' +
-        '📤 Ketuk untuk memilih berkas, atau seret ke sini<br><span class="ops">' + (lat ? 'File .html, maksimal 3 MB' : 'PDF, Word, Excel, PowerPoint, gambar, audio/video. Maksimal 12 MB') + (m ? '' : ' · bisa pilih beberapa sekaligus') + '</span></label>' +
+        '📤 Ketuk untuk memilih berkas, atau seret ke sini<br><span class="ops">' + (lat ? 'File .html, maksimal 10 MB' : 'PDF, Word, Excel, PowerPoint, gambar, audio/video. Maksimal 10 MB') + (m ? '' : ' · bisa pilih beberapa sekaligus') + '</span></label>' +
         '<ul class="daftar-berkas" id="x-daftar"></ul>';
       var input = q('#x-berkas', w), zona = q('#x-jatuh', w);
       input.onchange = function () { terima(input.files); };
@@ -323,7 +324,7 @@ function formMateri(m) {
         if (!/\.html?$/i.test(f.name)) { item.cek = [['gagal', 'Bukan file .html']]; item.gagal = true; }
         else Object.assign(item, await periksaLatihan(f));
       } else if (/\.html?$/i.test(f.name)) { item.cek = [['gagal', 'File HTML: pakai tab "File latihan HTML"']]; item.gagal = true; }
-      else if (f.size > 12 * 1048576) { item.cek = [['gagal', 'Lebih dari 12 MB: unggah ke Drive lalu tempel tautannya']]; item.gagal = true; }
+      else if (f.size > 10 * 1048576) { item.cek = [['gagal', 'Lebih dari 10 MB: unggah ke Drive lalu tempel tautannya']]; item.gagal = true; }
       hasil.push(item);
     }
     // Beberapa berkas diurutkan menurut tanggal di judul (Senin → Kamis), lalu abjad.
@@ -515,6 +516,7 @@ async function rekap(isi, tok, admin) {
   isi.innerHTML = '<div class="adm-judul"><h1>📊 Rekap nilai</h1><div class="aksi">' +
     '<button id="r-muat">⟳ Muat ulang</button><button id="r-csv">Unduh CSV</button>' + (R.sheetUrl ? '<a class="tbl kecil" href="' + h(R.sheetUrl) + '" target="_blank" rel="noopener">Buka Spreadsheet</a>' : '') + '</div></div>' +
     '<div class="statistik" id="r-stat"></div>' +
+    (R.sheetUrl ? '<p class="kecil-abu">📝 Isian jawaban anak (pilihan, ketikan, dropdown) dari semua jenis file latihan tersimpan di lembar <b>Jawaban</b> pada Spreadsheet.</p>' : '') +
     '<div class="saring"><div><label for="r-cari">Cari nama</label><input type="search" id="r-cari" placeholder="Nama peserta"></div>' +
     '<div><label for="r-mapel">Mata pelajaran</label><select id="r-mapel"><option value="">Semua</option>' + opsi(unik('mapel')) + '</select></div>' +
     '<div><label for="r-materi">Materi</label><select id="r-materi"><option value="">Semua</option>' + opsi(unik('judul')) + '</select></div></div>' +
